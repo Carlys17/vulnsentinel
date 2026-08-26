@@ -1,0 +1,50 @@
+# Reusable GitHub Action: scan a Base contract in CI via VulnSentinel.
+#
+# Usage in your repo's .github/workflows/ci.yml:
+#   - uses: Carlys17/vulnsentinel@main
+#     with:
+#       contract: "0xYourContractAddress"
+#       api: "https://carly17.my.id/vulnsentinel/api/v1"   # optional
+#       fail_on_risk: "0.6"                                  # optional, default 0.6
+name: "VulnSentinel Contract Scan"
+description: "Scan a deployed Base contract for vulnerabilities using the VulnSentinel (VulnFeed) miner"
+author: "Carly Sipahutar"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  contract:
+    description: "Base contract address to scan (0x...)"
+    required: true
+  api:
+    description: "VulnSentinel API base URL"
+    required: false
+    default: "https://carly17.my.id/vulnsentinel/api/v1"
+  fail_on_risk:
+    description: "Fail the build if risk_score >= this value (0-1)"
+    required: false
+    default: "0.6"
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+    - name: Install CLI
+      shell: bash
+      run: cd ${{ github.action_path }}/../.. && (cd vulnsentinel-cli && npm install)
+    - name: Scan contract
+      shell: bash
+      env:
+        VULNSENTINEL_API: ${{ inputs.api }}
+      run: |
+        cd vulnsentinel-cli
+        node bin/vulnsentinel.js scan "${{ inputs.contract }}" --json
+        RS=$(node -e "console.log(require('child_process').execSync('node bin/vulnsentinel.js scan ${{ inputs.contract }} --json',{env:process.env}).toString())" 2>/dev/null | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{console.log(JSON.parse(d).risk_score||0)}catch(e){console.log(0)}})")
+        echo "risk_score=$RS"
+        if [ "$(echo "$RS >= ${{ inputs.fail_on_risk }}" | bc -l)" = "1" ]; then
+          echo "::error::Contract risk_score $RS >= ${{ inputs.fail_on_risk }} — failing build"
+          exit 1
+        fi

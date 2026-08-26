@@ -1,0 +1,29 @@
+name: VulnSentinel Security Scan
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"   # periodic re-scan every 6h
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Security scan (VulnSentinel / VulnFeed miner)
+        env:
+          VULNSENTINEL_API: ${{ secrets.VULNSENTINEL_API || 'https://carly17.my.id/vulnsentinel/api/v1' }}
+          CONTRACT: ${{ vars.SCAN_CONTRACT || '0x0000000000000000000000000000000000000000' }}
+        run: |
+          cd vulnsentinel-cli
+          npm install
+          node bin/vulnsentinel.js scan "$CONTRACT" --json

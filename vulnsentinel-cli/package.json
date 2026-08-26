@@ -1,0 +1,23 @@
+{
+  "name": "vulnsentinel-cli",
+  "version": "0.1.0",
+  "description": "Scan Base contracts for vulnerabilities via VulnSentinel (Telegraph Protocol miners)",
+  "main": "bin/vulnsentinel.js",
+  "bin": {
+    "vulnsentinel": "bin/vulnsentinel.js"
+  },
+  "scripts": {
+    "test": "node bin/vulnsentinel.js"
+  },
+  "keywords": ["security", "base", "ethereum", "smart-contract", "audit", "telegraph"],
+  "license": "MIT",
+  "author": "Carly Sipahutar",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Carlys17/vulnsentinel"
+  },
+  "engines": {
+    "node": ">=14"
+  },
+  "files": ["bin"]
+}

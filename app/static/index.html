@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VulnSentinel — Post-Deploy Security Intelligence</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --green: #3fb950;
+    --amber: #d29922;
+    --red: #f85149;
+    --accent: #58a6ff;
+    --radius: 8px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .container { max-width: 800px; margin: 0 auto; padding: 2rem 1.5rem; width: 100%; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 3rem; }
+  .logo { display: inline-flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+  .shield-icon { width: 48px; height: 48px; }
+  h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+  h1 span { color: var(--green); }
+  .subtitle { color: var(--muted); font-size: 0.875rem; margin-top: 0.25rem; }
+
+  /* Scanner */
+  .scanner-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .input-row { display: flex; gap: 0.75rem; }
+  input[type="text"] {
+    flex: 1;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.9rem;
+  }
+  input::placeholder { color: var(--muted); }
+  input:focus { outline: none; border-color: var(--accent); }
+  button {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: var(--radius);
+    background: var(--green);
+    color: #0d1117;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+  button:hover { opacity: 0.85; }
+  button:disabled { opacity: 0.5; cursor: wait; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid transparent; border-top-color: #0d1117; border-radius: 50%; animation: spin 0.6s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results */
+  #results { display: none; }
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .result-card h3 { font-size: 1rem; margin-bottom: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.75rem; }
+  .risk-hero { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1rem; }
+  .risk-score-big {
+    font-size: 3rem;
+    font-weight: 800;
+    line-height: 1;
+    min-width: 120px;
+  }
+  .risk-score-big.low { color: var(--green); }
+  .risk-score-big.medium { color: var(--amber); }
+  .risk-score-big.high { color: var(--red); }
+  .rating-badge {
+    display: inline-block;
+    padding: 0.35rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .rating-badge.safe { background: rgba(63,185,80,0.15); color: var(--green); border: 1px solid rgba(63,185,80,0.3); }
+  .rating-badge.warning { background: rgba(210,153,34,0.15); color: var(--amber); border: 1px solid rgba(210,153,34,0.3); }
+  .rating-badge.danger { background: rgba(248,81,73,0.15); color: var(--red); border: 1px solid rgba(248,81,73,0.3); }
+  .rating-badge.error { background: rgba(139,148,158,0.15); color: var(--muted); border: 1px solid rgba(139,148,158,0.3); }
+
+  .meta-row { display: flex; gap: 2rem; font-size: 0.85rem; color: var(--muted); margin-bottom: 1rem; }
+  .meta-row span { display: flex; align-items: center; gap: 0.35rem; }
+  .meta-row strong { color: var(--text); }
+
+  .severity-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+  .sev-item {
+    text-align: center;
+    padding: 0.75rem 0.5rem;
+    border-radius: var(--radius);
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+  .sev-count { font-size: 1.5rem; font-weight: 800; }
+  .sev-label { font-size: 0.7rem; text-transform: uppercase; color: var(--muted); margin-top: 0.25rem; }
+  .sev-item.critical .sev-count { color: var(--red); }
+  .sev-item.high .sev-count { color: var(--red); }
+  .sev-item.medium .sev-count { color: var(--amber); }
+  .sev-item.low .sev-count { color: var(--green); }
+  .sev-item.info .sev-count { color: var(--accent); }
+
+  .findings-list { list-style: none; margin-top: 0.75rem; }
+  .findings-list li {
+    padding: 0.6rem 0.75rem;
+    border-left: 3px solid var(--border);
+    margin-bottom: 0.5rem;
+    font-size: 0.85rem;
+    background: var(--bg);
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+  .findings-list li.sev-critical { border-left-color: var(--red); }
+  .findings-list li.sev-high { border-left-color: var(--red); }
+  .findings-list li.sev-medium { border-left-color: var(--amber); }
+  .findings-list li.sev-low { border-left-color: var(--green); }
+
+  .summary-text { font-size: 0.85rem; color: var(--muted); line-height: 1.6; }
+
+  .error-box {
+    background: rgba(248,81,73,0.1);
+    border: 1px solid rgba(248,81,73,0.3);
+    border-radius: var(--radius);
+    padding: 1rem;
+    color: var(--red);
+    font-size: 0.85rem;
+    display: none;
+  }
+
+  /* Footer */
+  footer {
+    margin-top: auto;
+    padding: 2rem;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">
+      <svg class="shield-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M24 4L6 12v12c0 11.11 7.67 21.47 18 24 10.33-2.53 18-12.89 18-24V12L24 4z" fill="#0d1117" stroke="#3fb950" stroke-width="2.5"/>
+        <path d="M24 14l-2 6h-4l3.2 2.4L20 30l4-3 4 3-1.2-7.6L30 20h-4l-2-6z" fill="#3fb950"/>
+      </svg>
+      <h1><span>Chain</span>Guard</h1>
+    </div>
+    <p class="subtitle">Post-Deploy Security Intelligence for Base</p>
+  </header>
+
+  <div class="scanner-box">
+    <div class="input-row">
+      <input type="text" id="addrInput" placeholder="0x... contract address on Base" spellcheck="false" autocomplete="off" />
+      <button id="scanBtn" onclick="doScan()">Scan Now</button>
+    </div>
+  </div>
+
+  <div id="errorBox" class="error-box"></div>
+
+  <div id="results">
+    <div class="result-card">
+      <h3>Risk Assessment</h3>
+      <div class="risk-hero">
+        <div class="risk-score-big" id="riskScoreBig">—</div>
+        <div>
+          <div class="rating-badge" id="ratingBadge">—</div>
+          <div class="meta-row" style="margin-top:0.75rem;margin-bottom:0">
+            <span>Findings: <strong id="findingsCount">0</strong></span>
+            <span>Exploit prob: <strong id="exploitProb">0%</strong></span>
+          </div>
+        </div>
+      </div>
+      <div id="summaryText" class="summary-text"></div>
+    </div>
+
+    <div class="result-card" id="severityCard">
+      <h3>Severity Breakdown</h3>
+      <div class="severity-grid" id="severityGrid"></div>
+    </div>
+
+    <div class="result-card" id="findingsCard">
+      <h3>Findings</h3>
+      <ul class="findings-list" id="findingsList"></ul>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Powered by <a href="https://telegraph.so">Telegraph Protocol</a> miners · Built for <a href="https://telegraph.so">Telegraph Hackathon Season I</a>
+</footer>
+
+<script>
+function riskClass(score) {
+  if (score >= 0.7) return 'high';
+  if (score >= 0.4) return 'medium';
+  return 'low';
+}
+function ratingClass(rating) {
+  const r = (rating || '').toLowerCase();
+  if (r === 'safe' || r === 'low') return 'safe';
+  if (r === 'error') return 'error';
+  if (r === 'high' || r === 'critical' || r === 'danger') return 'danger';
+  return 'warning';
+}
+function severityClass(sev) {
+  const s = (sev || '').toLowerCase();
+  if (s === 'critical') return 'critical';
+  if (s === 'high') return 'high';
+  if (s === 'medium') return 'medium';
+  if (s === 'low') return 'low';
+  return 'info';
+}
+
+async function doScan() {
+  const input = document.getElementById('addrInput');
+  const addr = input.value.trim();
+  if (!addr) { input.focus(); return; }
+
+  const btn = document.getElementById('scanBtn');
+  const errBox = document.getElementById('errorBox');
+  const results = document.getElementById('results');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Scanning…';
+  errBox.style.display = 'none';
+  results.style.display = 'none';
+
+  try {
+    const resp = await fetch('/api/v1/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address: addr }),
+    });
+    const data = await resp.json();
+
+    if (!resp.ok || data.error) {
+      errBox.textContent = data.error || data.detail || 'Scan failed';
+      errBox.style.display = 'block';
+      return;
+    }
+
+    // Render risk score
+    const score = data.risk_score || 0;
+    const cls = riskClass(score);
+    const scoreEl = document.getElementById('riskScoreBig');
+    scoreEl.textContent = (score * 100).toFixed(1) + '%';
+    scoreEl.className = 'risk-score-big ' + cls;
+
+    // Rating badge
+    const badge = document.getElementById('ratingBadge');
+    badge.textContent = data.rating || 'unknown';
+    badge.className = 'rating-badge ' + ratingClass(data.rating);
+
+    // Meta
+    const findings = data.findings || [];
+    document.getElementById('findingsCount').textContent = findings.length;
+    document.getElementById('exploitProb').textContent =
+      ((data.exploit_probability || 0) * 100).toFixed(1) + '%';
+
+    // Summary
+    document.getElementById('summaryText').textContent = data.summary || '';
+
+    // Severity breakdown
+    const sevGrid = document.getElementById('severityGrid');
+    const sevCounts = data.severity_counts || {};
+    const sevKeys = ['critical', 'high', 'medium', 'low', 'info', 'none'];
+    sevGrid.innerHTML = sevKeys.filter(k => (sevCounts[k] || 0) > 0 || k === 'none').map(k => {
+      const count = sevCounts[k] || 0;
+      const cls2 = severityClass(k);
+      return '<div class="sev-item ' + cls2 + '"><div class="sev-count">' + count + '</div><div class="sev-label">' + k + '</div></div>';
+    }).join('');
+
+    // Findings list
+    const list = document.getElementById('findingsList');
+    if (findings.length === 0) {
+      list.innerHTML = '<li style="border-left-color:var(--green);color:var(--green)">No findings — contract appears safe</li>';
+    } else {
+      list.innerHTML = findings.map(f => {
+        let title = typeof f === 'string' ? f : (f.title || f.description || f.name || JSON.stringify(f));
+        let sev = typeof f === 'object' ? f.severity : '';
+        return '<li class="sev-' + severityClass(sev) + '"><strong>[' + (sev || 'info').toUpperCase() + ']</strong> ' + title + '</li>';
+      }).join('');
+    }
+
+    document.getElementById('severityCard').style.display = findings.length > 0 ? '' : 'none';
+    document.getElementById('findingsCard').style.display = findings.length > 0 ? '' : 'none';
+    results.style.display = 'block';
+
+  } catch (e) {
+    errBox.textContent = 'Network error: ' + e.message;
+    errBox.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Scan Now';
+  }
+}
+
+// Enter key triggers scan
+document.getElementById('addrInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doScan();
+});
+</script>
+</body>
+</html>
