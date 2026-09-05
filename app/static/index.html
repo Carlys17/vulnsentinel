@@ -85,6 +85,41 @@
     margin-bottom: 1rem;
   }
   .result-card h3 { font-size: 1rem; margin-bottom: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.75rem; }
+
+  /* Telegraph Signals Panel */
+  .telegraph-panel {
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .telegraph-panel h2 { font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--accent); }
+  .telegraph-sub { color: var(--muted); font-size: 0.8rem; margin-bottom: 1rem; }
+  .signal-list { display: flex; flex-direction: column; gap: 0.75rem; }
+  .signal-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+  }
+  .signal-meta { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; }
+  .signal-intent {
+    background: var(--accent);
+    color: var(--bg);
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .signal-miner { color: var(--muted); font-size: 0.75rem; }
+  .signal-score { margin-left: auto; font-size: 0.75rem; color: var(--amber); }
+  .signal-question { color: var(--text); font-size: 0.85rem; line-height: 1.4; }
+  .signal-footer { margin-top: 0.5rem; font-size: 0.7rem; color: var(--muted); }
+  .signal-matched { background: rgba(63,185,80,0.15); border: 1px solid var(--green); padding: 0.1rem 0.4rem; border-radius: 3px; font-size: 0.7rem; color: var(--green); }
+  .signal-loading { color: var(--muted); text-align: center; padding: 1rem; font-size: 0.85rem; }
+
   .risk-hero { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1rem; }
   .risk-score-big {
     font-size: 3rem;
@@ -214,10 +249,16 @@
       <ul class="findings-list" id="findingsList"></ul>
     </div>
   </div>
+
+  <div id="telegraphPanel" class="telegraph-panel" style="display:none">
+    <h2>Live Telegraph Signals</h2>
+    <p class="telegraph-sub">Real-time intelligence from the Telegraph Daemon — no x402 escrow required.</p>
+    <div id="telegraphSignals" class="signal-list"></div>
+  </div>
 </div>
 
 <footer>
-  Powered by <a href="https://telegraph.so">Telegraph Protocol</a> miners · Built for <a href="https://telegraph.so">Telegraph Hackathon Season I</a>
+  Powered by <a href="https://telegraphprotocol.com/">Telegraph Protocol</a> miners · Built for <a href="https://hackathon.telegraphprotocol.com/">Telegraph Hackathon Season I</a>
 </footer>
 
 <script>
@@ -330,6 +371,50 @@ async function doScan() {
 document.getElementById('addrInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') doScan();
 });
+
+// Load Telegraph signals on page load
+async function loadTelegraphSignals() {
+  const panel = document.getElementById('telegraphPanel');
+  const container = document.getElementById('telegraphSignals');
+  panel.style.display = 'block';
+  container.innerHTML = '<div class="signal-loading">Loading Telegraph signals...</div>';
+
+  try {
+    const resp = await fetch('/api/v1/telegraph/signals?hours=24&limit=20');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    const signals = data.results || [];
+
+    if (signals.length === 0) {
+      container.innerHTML = '<div class="signal-loading">No signals in last 24h.</div>';
+      return;
+    }
+
+    container.innerHTML = signals.map(s => {
+      const intent = s.intent || '';
+      const miner = s.miner || '';
+      const score = s.interest_score || 0;
+      const question = s.question || '';
+      const created = s.created_at ? new Date(s.created_at).toLocaleString() : '';
+      const addrs = (s.referenced_addresses || []).join(', ');
+      const minerUrl = miner ? `https://explorer.telegraphprotocol.com/miners/${miner}` : '#';
+      return '<div class="signal-card">' +
+        '<div class="signal-meta">' +
+          `<span class="signal-intent">${intent}</span>` +
+          `<a class="signal-miner" href="${minerUrl}" target="_blank" rel="noopener">${miner}</a>` +
+          `<span class="signal-score">score: ${score.toFixed(1)}</span>` +
+        '</div>' +
+        `<div class="signal-question">${question}</div>` +
+        `<div class="signal-footer">${created}${addrs ? ' · ' + addrs : ''}</div>` +
+      '</div>';
+    }).join('');
+
+  } catch (e) {
+    container.innerHTML = '<div class="signal-loading">Failed to load Telegraph signals: ' + e.message + '</div>';
+  }
+}
+
+loadTelegraphSignals();
 </script>
 </body>
 </html>
