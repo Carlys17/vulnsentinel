@@ -27,13 +27,27 @@ async def risk_leaderboard(limit: int = 10):
     Public leaderboard of highest-risk scanned contracts.
     Shows which contracts have the most risk — useful for spotting
     systemic vulnerabilities across the ecosystem.
+
+    One row per contract (latest scan wins), ordered by risk desc.
+    Includes clean (risk=0) contracts so the board also demonstrates
+    coverage, not just failures.
     """
     db = SessionLocal()
     try:
-        scans = (
+        # DISTINCT ON (address) keeps the most recent scan per contract,
+        # then we rank those by risk_score desc.
+        # Use id desc as proxy for scanned_at when that field is NULL.
+        latest = (
             db.query(Scan)
             .filter(Scan.risk_score.isnot(None))
-            .order_by(desc(Scan.risk_score))
+            .distinct(Scan.address)
+            .order_by(Scan.address, desc(Scan.scanned_at), desc(Scan.id))
+            .subquery()
+        )
+        scans = (
+            db.query(Scan)
+            .join(latest, Scan.id == latest.c.id)
+            .order_by(desc(Scan.risk_score), desc(Scan.scanned_at))
             .limit(limit)
             .all()
         )
@@ -47,7 +61,6 @@ async def risk_leaderboard(limit: int = 10):
                 last_scanned=s.scanned_at.isoformat() if s.scanned_at else None,
             )
             for s in scans
-            if s.risk_score and s.risk_score > 0
         ]
     finally:
         db.close()
