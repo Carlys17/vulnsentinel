@@ -120,6 +120,20 @@
   .signal-matched { background: rgba(63,185,80,0.15); border: 1px solid var(--green); padding: 0.1rem 0.4rem; border-radius: 3px; font-size: 0.7rem; color: var(--green); }
   .signal-loading { color: var(--muted); text-align: center; padding: 1rem; font-size: 0.85rem; }
 
+  /* Leaderboard table */
+  .lb-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 0.5rem; }
+  .lb-table th { color: var(--muted); text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .lb-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
+  .lb-rank { color: var(--muted); font-size: 0.75rem; }
+  .lb-addr { font-family: monospace; font-size: 0.75rem; }
+  .lb-addr a { color: var(--accent); text-decoration: none; }
+  .lb-score { font-weight: 700; }
+  .lb-score.high { color: var(--red); }
+  .lb-score.med { color: var(--amber); }
+  .lb-score.low { color: var(--green); }
+  .lb-rating { }
+  .lb-findings { color: var(--muted); }
+
   .risk-hero { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1rem; }
   .risk-score-big {
     font-size: 3rem;
@@ -251,9 +265,15 @@
   </div>
 
   <div id="telegraphPanel" class="telegraph-panel" style="display:none">
-    <h2>Live Telegraph Signals</h2>
+    <h2>Live Telegraph Security Signals</h2>
     <p class="telegraph-sub">Real-time intelligence from the Telegraph Daemon — no x402 escrow required.</p>
     <div id="telegraphSignals" class="signal-list"></div>
+  </div>
+
+  <div class="result-card" id="leaderboardCard">
+    <h3>High-Risk Contracts (Public Leaderboard)</h3>
+    <p class="telegraph-sub" style="margin-top:0;margin-bottom:0.75rem">Top risk scores across all scanned contracts.</p>
+    <div id="leaderboard"></div>
   </div>
 </div>
 
@@ -372,21 +392,21 @@ document.getElementById('addrInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') doScan();
 });
 
-// Load Telegraph signals on page load
+// Load Telegraph security signals + risk leaderboard on page load
 async function loadTelegraphSignals() {
   const panel = document.getElementById('telegraphPanel');
   const container = document.getElementById('telegraphSignals');
   panel.style.display = 'block';
-  container.innerHTML = '<div class="signal-loading">Loading Telegraph signals...</div>';
+  container.innerHTML = '<div class="signal-loading">Loading Telegraph security signals...</div>';
 
   try {
-    const resp = await fetch('/api/v1/telegraph/signals?hours=24&limit=20');
+    const resp = await fetch('/api/v1/telegraph/security-signals?hours=48&limit=15');
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const data = await resp.json();
-    const signals = data.results || [];
+    const signals = data.signals || [];
 
     if (signals.length === 0) {
-      container.innerHTML = '<div class="signal-loading">No signals in last 24h.</div>';
+      container.innerHTML = '<div class="signal-loading">No security signals in last 48h.</div>';
       return;
     }
 
@@ -396,7 +416,6 @@ async function loadTelegraphSignals() {
       const score = s.interest_score || 0;
       const question = s.question || '';
       const created = s.created_at ? new Date(s.created_at).toLocaleString() : '';
-      const addrs = (s.referenced_addresses || []).join(', ');
       const minerUrl = miner ? `https://explorer.telegraphprotocol.com/miners/${miner}` : '#';
       return '<div class="signal-card">' +
         '<div class="signal-meta">' +
@@ -405,16 +424,52 @@ async function loadTelegraphSignals() {
           `<span class="signal-score">score: ${score.toFixed(1)}</span>` +
         '</div>' +
         `<div class="signal-question">${question}</div>` +
-        `<div class="signal-footer">${created}${addrs ? ' · ' + addrs : ''}</div>` +
+        `<div class="signal-footer">${created}</div>` +
       '</div>';
     }).join('');
 
   } catch (e) {
-    container.innerHTML = '<div class="signal-loading">Failed to load Telegraph signals: ' + e.message + '</div>';
+    container.innerHTML = '<div class="signal-loading">Failed to load security signals: ' + e.message + '</div>';
+  }
+}
+
+async function loadLeaderboard() {
+  const container = document.getElementById('leaderboard');
+  if (!container) return;
+
+  try {
+    const resp = await fetch('/api/v1/leaderboard?limit=10');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+
+    if (!data || data.length === 0) {
+      container.innerHTML = '<div class="signal-loading">No risk data yet. Scan a contract to get started.</div>';
+      return;
+    }
+
+    container.innerHTML = '<table class="lb-table">' +
+      '<thead><tr><th>#</th><th>Contract</th><th>Risk</th><th>Rating</th><th>Findings</th></tr></thead>' +
+      '<tbody>' +
+      data.map((item, i) => {
+        const cls = item.risk_score >= 0.7 ? 'high' : item.risk_score >= 0.4 ? 'med' : 'low';
+        const score = (item.risk_score * 100).toFixed(0);
+        return '<tr>' +
+          `<td class="lb-rank">${i+1}</td>` +
+          `<td class="lb-addr"><a href="/risk/${item.address}" target="_blank" rel="noopener">${item.address.slice(0,8)}…${item.address.slice(-6)}</a></td>` +
+          `<td class="lb-score ${cls}">${score}%</td>` +
+          `<td class="lb-rating"><span class="rating-badge ${item.rating.toLowerCase().includes('safe')||item.rating.toLowerCase().includes('low')?'safe':'warning'}">${item.rating}</span></td>` +
+          `<td class="lb-findings">${item.findings_count}</td>` +
+        '</tr>';
+      }).join('') +
+      '</tbody></table>';
+
+  } catch (e) {
+    container.innerHTML = '<div class="signal-loading">Leaderboard unavailable.</div>';
   }
 }
 
 loadTelegraphSignals();
+loadLeaderboard();
 </script>
 </body>
 </html>

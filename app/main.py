@@ -11,6 +11,7 @@ from app.database import engine, Base
 from app.routes.scanner import router as scanner_router
 from app.routes.watchlist import router as watchlist_router
 from app.routes.telegraph import router as telegraph_router
+from app.routes.public import router as public_router
 from app.worker.scanner import run_background_scanner
 
 logger = logging.getLogger("vulnsentinel")
@@ -64,6 +65,7 @@ app.add_middleware(
 app.include_router(scanner_router)
 app.include_router(watchlist_router)
 app.include_router(telegraph_router)
+app.include_router(public_router)
 
 
 # Root: serve the landing page

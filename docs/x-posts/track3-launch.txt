@@ -1,0 +1,12 @@
+VulnSentinel is now live on @Telegraphprotoc. Track 3 of the Telegraph Hackathon is open and we're shipping.
+
+Post-deploy security for EVM contracts. Live API: https://carly17.my.id/vulnsentinel/
+
+What it does:
+- Continuous monitoring of contract deployments via the VulnFeed miner
+- Cross-references @Telegraphprotoc daemon signals (URL_SCAN, FRAUD_DETECTION, CVE_LOOKUP) with the watchlist
+- Free to call, no x402 escrow required for the daemon feed
+
+Built on @Telegraphprotoc miners. Track 3.
+
+#TelegraphHackathon
